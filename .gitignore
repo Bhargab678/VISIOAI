@@ -1,0 +1,9 @@
+node_modules/
+.env
+
+server.err.log
+server.out.log
+visio-supervisor.log
+
+start-visio.cmd
+visio-supervisor.ps1

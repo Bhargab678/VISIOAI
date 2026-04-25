@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VISIO - AI Image Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #081019;
+    --surface: rgba(15, 22, 34, 0.88);
+    --surface-2: #111a28;
+    --surface-3: #172335;
+    --border: rgba(125, 151, 190, 0.2);
+    --text: #eef3fb;
+    --muted: #97a8c4;
+    --accent: #1d8bff;
+    --accent-2: #00c2a8;
+    --accent-3: #ffc857;
+    --danger: #ff7b7b;
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: 'Syne', sans-serif;
+    color: var(--text);
+    background: #020810;
+    overflow-x: hidden;
+  }
+
+  /* ═══════════════════════════════
+     SHARED BACKGROUND EFFECTS
+  ═══════════════════════════════ */
+  #futuristic-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  body::before, body::after {
+    content: ""; position: fixed; border-radius: 50%;
+    pointer-events: none; filter: blur(120px); z-index: 0;
+  }
+  body::before {
+    width: 55vw; height: 55vw; top: -18vw; left: -12vw;
+    background: radial-gradient(circle, rgba(29,139,255,0.18) 0%, rgba(0,194,168,0.06) 50%, transparent 70%);
+    animation: orbDrift1 18s ease-in-out infinite alternate;
+  }
+  body::after {
+    width: 50vw; height: 50vw; bottom: -16vw; right: -10vw;
+    background: radial-gradient(circle, rgba(0,194,168,0.14) 0%, rgba(29,139,255,0.05) 50%, transparent 70%);
+    animation: orbDrift2 22s ease-in-out infinite alternate;
+  }
+
+  @keyframes orbDrift1 {
+    0%   { transform: translate(0,0) scale(1); }
+    50%  { transform: translate(8vw,6vw) scale(1.15); }
+    100% { transform: translate(-4vw,10vw) scale(0.95); }
+  }
+  @keyframes orbDrift2 {
+    0%   { transform: translate(0,0) scale(1); }
+    50%  { transform: translate(-6vw,-8vw) scale(1.1); }
+    100% { transform: translate(5vw,-4vw) scale(0.9); }
+  }
+
+  .scan-line {
+    position: fixed; left: 0; width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(29,139,255,0.25), rgba(0,194,168,0.2), transparent);
+    z-index: 0; pointer-events: none;
+    animation: scanDown 8s linear infinite;
+    box-shadow: 0 0 20px 4px rgba(29,139,255,0.08);
+  }
+  @keyframes scanDown {
+    0%   { top: -2%; opacity: 0; }
+    5%   { opacity: 1; }
+    95%  { opacity: 1; }
+    100% { top: 102%; opacity: 0; }
+  }
+
+  .hex-grid-overlay {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.035;
+    background-image:
+      linear-gradient(30deg, rgba(29,139,255,0.5) 12%, transparent 12.5%, transparent 87%, rgba(29,139,255,0.5) 87.5%, rgba(29,139,255,0.5)),
+      linear-gradient(150deg, rgba(29,139,255,0.5) 12%, transparent 12.5%, transparent 87%, rgba(29,139,255,0.5) 87.5%, rgba(29,139,255,0.5)),
+      linear-gradient(30deg, rgba(29,139,255,0.5) 12%, transparent 12.5%, transparent 87%, rgba(29,139,255,0.5) 87.5%, rgba(29,139,255,0.5)),
+      linear-gradient(150deg, rgba(29,139,255,0.5) 12%, transparent 12.5%, transparent 87%, rgba(29,139,255,0.5) 87.5%, rgba(29,139,255,0.5)),
+      linear-gradient(60deg, rgba(0,194,168,0.35) 25%, transparent 25.5%, transparent 75%, rgba(0,194,168,0.35) 75%, rgba(0,194,168,0.35)),
+      linear-gradient(60deg, rgba(0,194,168,0.35) 25%, transparent 25.5%, transparent 75%, rgba(0,194,168,0.35) 75%, rgba(0,194,168,0.35));
+    background-size: 56px 96px;
+    background-position: 0 0, 0 0, 28px 48px, 28px 48px, 0 0, 28px 48px;
+    mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.6) 0%, transparent 70%);
+  }
+
+  /* ═══════════════════════════════
+     AUTH SCREEN STYLES
+  ═══════════════════════════════ */
+  /* ═══════════════════════════════
+     MAIN APP STYLES
+  ═══════════════════════════════ */
+
+  .auth-brand-header {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 16px; margin-bottom: 36px;
+    animation: fadeSlideUp 0.6s ease-out both;
+  }
+
+  .auth-brand-mark {
+    width: 62px; height: 62px; border-radius: 18px;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 1.3rem; color: white;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 8px 32px rgba(29,139,255,0.3), 0 0 0 1px rgba(127,197,255,0.1);
+    position: relative;
+  }
+  .auth-brand-mark::after {
+    content: ''; position: absolute; inset: -3px; border-radius: 20px;
+    border: 1px solid rgba(127,197,255,0.15); pointer-events: none;
+  }
+
+  .auth-brand-title { text-align: center; }
+  .auth-brand-title strong {
+    display: block; letter-spacing: 0.3em; font-size: 1.6rem; font-weight: 800;
+    background: linear-gradient(90deg, #ffffff, #7fc5ff, #8ef0dd);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .auth-brand-title span {
+    font-family: 'DM Mono', monospace; color: var(--muted);
+    font-size: 0.78rem; letter-spacing: 0.06em;
+  }
+
+  .auth-card {
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 28px;
+    background: var(--surface);
+    box-shadow: var(--shadow), 0 0 40px rgba(29,139,255,0.03), inset 0 1px 0 rgba(127,197,255,0.05);
+    padding: 36px 32px 32px;
+    animation: fadeSlideUp 0.6s ease-out 0.1s both;
+  }
+
+  .auth-tabs {
+    display: flex; gap: 4px; margin-bottom: 28px;
+    background: rgba(255,255,255,0.03); border-radius: 14px;
+    padding: 4px; border: 1px solid var(--border);
+  }
+  .auth-tab {
+    flex: 1; padding: 12px 16px; border: none; border-radius: 11px;
+    background: transparent; color: var(--muted);
+    font-family: 'Syne', sans-serif; font-weight: 600;
+    font-size: 0.88rem; letter-spacing: 0.06em; cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .auth-tab:hover { color: var(--text); }
+  .auth-tab.active {
+    background: linear-gradient(135deg, rgba(29,139,255,0.2), rgba(0,194,168,0.15));
+    color: var(--text); box-shadow: 0 2px 12px rgba(29,139,255,0.15);
+  }
+
+  .auth-form { display: none; }
+  .auth-form.active { display: block; }
+
+  .form-group { margin-bottom: 20px; position: relative; }
+
+  .form-label {
+    display: block; margin-bottom: 8px; font-size: 0.78rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+  }
+
+  .form-input {
+    width: 100%; padding: 15px 18px 15px 48px;
+    border-radius: 16px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 0.9rem;
+    outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .form-input::placeholder { color: rgba(151,168,196,0.4); }
+  .form-input:focus {
+    border-color: rgba(127,197,255,0.5);
+    box-shadow: 0 0 0 3px rgba(29,139,255,0.1), 0 0 20px rgba(29,139,255,0.05);
+  }
+
+  .input-icon {
+    position: absolute; left: 16px; bottom: 15px;
+    width: 18px; height: 18px; color: var(--muted);
+    opacity: 0.6; pointer-events: none;
+  }
+
+  .toggle-password {
+    position: absolute; right: 14px; bottom: 12px;
+    width: 28px; height: 28px; border: none; background: transparent;
+    color: var(--muted); cursor: pointer; display: grid;
+    place-items: center; border-radius: 8px; transition: color 0.2s; padding: 0;
+  }
+  .toggle-password:hover { color: var(--text); }
+  .toggle-password svg { width: 18px; height: 18px; }
+
+  .auth-submit {
+    width: 100%; padding: 16px 18px; border-radius: 16px;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: white; font-family: 'Syne', sans-serif;
+    font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  }
+  .auth-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 36px rgba(29,139,255,0.28);
+  }
+  .auth-submit:disabled { opacity: 0.6; cursor: progress; }
+  .auth-submit .btn-text { transition: opacity 0.2s; }
+  .auth-submit.loading .btn-text { opacity: 0; }
+  .auth-submit .btn-spinner { position: absolute; inset: 0; display: none; place-items: center; }
+  .auth-submit.loading .btn-spinner { display: grid; }
+  .btn-spinner-ring {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2.5px solid rgba(255,255,255,0.25);
+    border-top-color: white; animation: spin 0.7s linear infinite;
+  }
+
+  .forgot-row { text-align: right; margin-bottom: 22px; }
+  .forgot-link {
+    font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    color: var(--accent); text-decoration: none; cursor: pointer;
+    border: none; background: none; padding: 0; transition: color 0.2s;
+  }
+  .forgot-link:hover { color: #7fc5ff; }
+
+  .divider {
+    display: flex; align-items: center; gap: 14px; margin: 24px 0;
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .social-btn {
+    width: 100%; padding: 13px 16px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+    color: var(--text); font-family: 'DM Mono', monospace;
+    font-size: 0.8rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px; transition: 0.25s ease;
+  }
+  .social-btn:hover {
+    border-color: rgba(127,197,255,0.4); background: rgba(127,197,255,0.06);
+    transform: translateY(-1px);
+  }
+  .social-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  .msg-box {
+    display: none; margin-bottom: 20px; padding: 13px 16px;
+    border-radius: 14px; font-family: 'DM Mono', monospace;
+    font-size: 0.78rem; line-height: 1.6; animation: fadeIn 0.3s ease;
+  }
+  .msg-box.active { display: flex; align-items: flex-start; gap: 10px; }
+  .msg-box.error {
+    border: 1px solid rgba(255,123,123,0.3);
+    background: rgba(255,123,123,0.06); color: #ffc2c2;
+  }
+  .msg-box.success {
+    border: 1px solid rgba(0,194,168,0.3);
+    background: rgba(0,194,168,0.06); color: #8ef0dd;
+  }
+  .msg-icon { flex-shrink: 0; margin-top: 1px; }
+
+  .strength-bar { display: flex; gap: 5px; margin-top: 10px; height: 3px; }
+  .strength-seg {
+    flex: 1; border-radius: 3px;
+    background: rgba(255,255,255,0.06); transition: background 0.3s ease;
+  }
+  .strength-label {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    margin-top: 6px; color: var(--muted); transition: color 0.3s ease;
+  }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'DM Mono', monospace; font-size: 0.78rem;
+    color: var(--muted); cursor: pointer; border: none;
+    background: none; padding: 0; margin-bottom: 22px; transition: color 0.2s;
+  }
+  .back-link:hover { color: var(--text); }
+  .back-link svg { width: 14px; height: 14px; }
+
+  .forgot-form-panel { display: none; }
+  .forgot-form-panel.active { display: block; }
+
+  /* ═══════════════════════════════
+     MAIN APP STYLES
+  ═══════════════════════════════ */
+  .app-screen { display: none; position: relative; z-index: 1; }
+  .app-screen.active { display: block; }
+
+  .page {
+    position: relative; z-index: 1;
+    width: min(1120px, calc(100% - 32px));
+    margin: 0 auto; padding: 28px 0 72px;
+  }
+
+  .topbar, .hero, .panel, .gallery-panel { backdrop-filter: blur(18px); }
+
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; padding: 12px 18px;
+    border: 1px solid var(--border); border-radius: 18px;
+    background: rgba(9,15,26,0.82);
+    box-shadow: var(--shadow), 0 0 30px rgba(29,139,255,0.04), inset 0 1px 0 rgba(127,197,255,0.06);
+  }
+
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 42px; height: 42px; border-radius: 13px;
+    display: grid; place-items: center; font-weight: 800;
+    color: white; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+
+  .brand-copy strong { display: block; letter-spacing: 0.24em; font-size: 0.95rem; }
+  .brand-copy span, .status-chip, .hero p, .subtle, textarea, select,
+  .example, .button, .result-meta, .gallery-caption, .error-box {
+    font-family: 'DM Mono', monospace;
+  }
+  .brand-copy span, .subtle, .result-meta, .gallery-caption { color: var(--muted); }
+
+  .status-chip {
+    border: 1px solid rgba(0,194,168,0.32); color: #8ef0dd;
+    background: rgba(0,194,168,0.08); border-radius: 999px;
+    padding: 10px 14px; font-size: 0.75rem; letter-spacing: 0.08em;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .user-chip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 14px 6px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+    font-family: 'DM Mono', monospace;
+  }
+  .user-chip-avatar {
+    width: 30px; height: 30px; border-radius: 10px;
+    display: grid; place-items: center; font-weight: 700; font-size: 0.78rem;
+    background: linear-gradient(135deg, rgba(29,139,255,0.3), rgba(0,194,168,0.3));
+    color: var(--text);
+  }
+  .user-chip-name { font-size: 0.78rem; color: var(--text); }
+
+  .signout-btn {
+    padding: 8px 14px; border-radius: 12px;
+    border: 1px solid rgba(255,123,123,0.2); background: rgba(255,123,123,0.05);
+    color: var(--danger); font-family: 'DM Mono', monospace;
+    font-size: 0.72rem; cursor: pointer; transition: 0.2s;
+    letter-spacing: 0.04em;
+  }
+  .signout-btn:hover {
+    background: rgba(255,123,123,0.12); border-color: rgba(255,123,123,0.35);
+  }
+
+  .hero { padding: 48px 0 28px; text-align: center; }
+  .hero h1 {
+    margin: 0 0 14px; font-size: clamp(2.5rem, 5vw, 4.8rem);
+    line-height: 0.95; letter-spacing: -0.04em;
+  }
+  .hero h1 span {
+    background: linear-gradient(90deg, #ffffff, #7fc5ff, #8ef0dd);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { margin: 0 auto; max-width: 720px; line-height: 1.8; font-size: 0.95rem; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(380px, 0.98fr);
+    gap: 22px; align-items: start;
+  }
+
+  .panel, .gallery-panel {
+    border: 1px solid var(--border); border-radius: 28px;
+    background: var(--surface);
+    box-shadow: var(--shadow), 0 0 40px rgba(29,139,255,0.03), inset 0 1px 0 rgba(127,197,255,0.05);
+  }
+  .panel { padding: 26px; }
+
+  .panel h2, .gallery-panel h2 {
+    margin: 0; font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .subtle { font-size: 0.78rem; line-height: 1.8; margin-top: 8px; }
+
+  .examples { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 18px; }
+  .example {
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+    color: var(--text); border-radius: 999px; padding: 10px 12px;
+    font-size: 0.75rem; cursor: pointer; transition: 0.2s ease;
+  }
+  .example:hover, .example:focus-visible {
+    border-color: rgba(127,197,255,0.55); transform: translateY(-1px);
+  }
+
+  .field-label {
+    display: block; margin-bottom: 10px; font-size: 0.8rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  textarea, select, .button {
+    width: 100%; border-radius: 18px; border: 1px solid var(--border); color: var(--text);
+  }
+  textarea, select { background: var(--surface-2); }
+  textarea {
+    min-height: 168px; resize: vertical; padding: 18px;
+    line-height: 1.7; font-size: 0.88rem; outline: none;
+    font-family: 'DM Mono', monospace;
+  }
+  textarea:focus, select:focus { border-color: rgba(127,197,255,0.6); }
+
+  .controls {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px; margin: 18px 0;
+  }
+  .control-card { display: grid; gap: 8px; }
+  select { padding: 14px 16px; outline: none; font-family: 'DM Mono', monospace; }
+
+  .button {
+    cursor: pointer; padding: 16px 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    font-size: 0.95rem; font-weight: 700;
+    font-family: 'DM Mono', monospace;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  }
+  .button:hover:not(:disabled), .button:focus-visible:not(:disabled) {
+    transform: translateY(-2px); box-shadow: 0 18px 36px rgba(29,139,255,0.28);
+  }
+  .button:disabled { opacity: 0.6; cursor: progress; }
+
+  .error-box {
+    display: none; margin-top: 14px; padding: 14px 16px; border-radius: 16px;
+    border: 1px solid rgba(255,123,123,0.35); background: rgba(255,123,123,0.08);
+    color: #ffc2c2; line-height: 1.7; font-size: 0.8rem;
+  }
+  .error-box.active { display: block; }
+
+  .result-card { display: grid; gap: 18px; }
+  .result-stage {
+    min-height: 520px; border-radius: 26px; border: 1px solid var(--border);
+    background: radial-gradient(circle at top right, rgba(255,200,87,0.08), transparent 24%),
+      linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.015));
+    overflow: hidden; position: relative;
+  }
+
+  .empty-state, .loading-state {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: 32px; text-align: center;
+  }
+  .empty-state-copy, .loading-copy { max-width: 280px; }
+  .empty-state-copy strong, .loading-copy strong {
+    display: block; margin-bottom: 10px; font-size: 1.2rem;
+  }
+  .loading-state { display: none; background: rgba(8,16,25,0.8); }
+  .loading-state.active { display: grid; }
+
+  .spinner {
+    width: 54px; height: 54px; margin: 0 auto 18px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.12); border-top-color: var(--accent-3);
+    animation: spin 0.85s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .result-image {
+    display: none; width: 100%; height: 100%;
+    object-fit: cover; image-rendering: auto;
+    filter: saturate(1.08) contrast(1.08) brightness(1.02);
+  }
+  .result-image.active { display: block; }
+
+  .result-toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ghost-button {
+    flex: 1; min-width: 130px; padding: 13px 14px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+    color: var(--text); cursor: pointer; transition: 0.2s ease;
+    font-family: 'DM Mono', monospace;
+  }
+  .ghost-button:hover:not(:disabled) {
+    border-color: rgba(127,197,255,0.5); background: rgba(127,197,255,0.08);
+  }
+  .ghost-button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .result-meta {
+    display: grid; gap: 8px; font-size: 0.76rem; line-height: 1.7;
+    font-family: 'DM Mono', monospace; color: var(--muted);
+  }
+
+  .gallery-panel { padding: 24px; }
+  .gallery-grid {
+    margin-top: 18px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  }
+  .gallery-item {
+    border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03); cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .gallery-item:hover { transform: translateY(-2px); border-color: rgba(127,197,255,0.45); }
+  .gallery-item img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .gallery-caption { padding: 10px 12px; font-size: 0.7rem; line-height: 1.5; }
+
+  .gallery-empty {
+    margin-top: 18px; padding: 20px; border-radius: 18px;
+    border: 1px dashed var(--border); color: var(--muted); text-align: center;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px;
+    transform: translateX(-50%) translateY(120px);
+    transition: transform 0.3s ease, opacity 0.3s ease;
+    z-index: 20; border: 1px solid var(--border); border-radius: 999px;
+    background: rgba(12,18,29,0.94); padding: 12px 18px;
+    font-family: 'DM Mono', monospace; font-size: 0.82rem;
+    color: #8ef0dd; opacity: 0; pointer-events: none;
+    backdrop-filter: blur(12px);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* ═══════════════════════════════
+     ANIMATIONS
+  ═══════════════════════════════ */
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+
+  .app-enter { animation: fadeSlideUp 0.5s ease-out both; }
+
+  /* ═══════════════════════════════
+     RESPONSIVE
+  ═══════════════════════════════ */
+  @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) {
+    .page { width: min(100% - 20px, 1120px); padding-top: 18px; }
+    .topbar { flex-wrap: wrap; }
+    .panel, .gallery-panel { padding: 18px; border-radius: 22px; }
+    .controls { grid-template-columns: 1fr; }
+    .gallery-grid { grid-template-columns: 1fr 1fr; }
+    .result-stage { min-height: 380px; }
+    .auth-card { padding: 28px 22px 24px; border-radius: 22px; }
+  }
+  @media (max-width: 540px) {
+    .auth-brand-mark { width: 52px; height: 52px; font-size: 1.1rem; }
+    .auth-brand-title strong { font-size: 1.3rem; }
+    .topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Background layers (shared) ── -->
+<canvas id="futuristic-bg"></canvas>
+<div class="hex-grid-overlay"></div>
+<div class="scan-line"></div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!--  SCREEN 1: AUTH (Login / Register / Forgot)         -->
+<!-- ═══════════════════════════════════════════════════ -->
+
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!--  SCREEN 2: MAIN VISIO APP (after login)             -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="app-screen active" id="app-screen">
+  <div class="page app-enter">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark">V</div>
+          <div class="brand-copy">
+            <strong>VISIO</strong>
+            <span>Browser AI image lab</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="user-chip">✨ Free</span>
+      </div>
+    </div>
+
+    <section class="hero">
+      <h1>Build images from prompts,<br><span>powered by AI.</span></h1>
+      <p id="hero-desc">Type a prompt, pick an aspect ratio and style, then let AI render a detailed image through your local VISIO backend.</p>
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Prompt Studio</h2>
+        <div class="subtle">Describe your subject, style, lighting, and mood. Use the controls to adjust aspect ratio, style, and detail level.</div>
+
+        <div class="examples">
+          <button class="example" type="button" data-prompt="cinematic portrait of a futuristic queen, silver crown, dramatic rim light, ultra detailed">Cinematic portrait</button>
+          <button class="example" type="button" data-prompt="floating island city above the clouds, golden sunrise, lush vegetation, fantasy matte painting">Fantasy world</button>
+          <button class="example" type="button" data-prompt="minimal product shot of wireless headphones on reflective glass, studio lighting, luxury ad">Product render</button>
+          <button class="example" type="button" data-prompt="cozy ramen shop in tokyo at night, neon reflections, rainy street, anime-inspired realism">Neon street scene</button>
+        </div>
+
+        <label class="field-label" for="prompt-input">Prompt</label>
+        <textarea id="prompt-input" placeholder="Example: A surreal tiger made of smoke and constellations, centered composition, midnight blue palette, high detail"></textarea>
+
+        <div class="controls">
+          <div class="control-card">
+            <label class="field-label" for="size-select">Aspect</label>
+            <select id="size-select">
+              <option value="square">Square 1:1</option>
+              <option value="landscape">Landscape 16:9</option>
+              <option value="portrait">Portrait 9:16</option>
+            </select>
+          </div>
+          <div class="control-card">
+            <label class="field-label" for="style-select">Style</label>
+            <select id="style-select">
+              <option value="photorealistic">Photorealistic</option>
+              <option value="cinematic">Cinematic</option>
+              <option value="digital art">Digital Art</option>
+              <option value="anime">Anime</option>
+              <option value="oil painting">Oil Painting</option>
+              <option value="watercolor">Watercolor</option>
+              <option value="3D render">3D Render</option>
+              <option value="minimalist">Minimalist</option>
+            </select>
+          </div>
+            <div class="control-card">
+            <label class="field-label">Model</label>
+            <div class="status-chip" style="border-radius:18px;padding:13px 16px;font-size:0.8rem;text-align:center;cursor:default;">VISIOAI</div>
+          </div>
+        </div>
+
+        <button class="button" id="generate-btn" type="button">Generate Image</button>
+        <div class="error-box" id="error-box"></div>
+      </section>
+
+      <aside class="gallery-panel">
+        <div class="result-card">
+          <div>
+            <h2>Preview</h2>
+            <div class="subtle">The latest image appears here. Your session gallery is saved in local storage.</div>
+          </div>
+
+          <div class="result-stage">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-state-copy">
+                <strong>Ready to generate</strong>
+                <div class="subtle">Describe a subject, style, lighting, and mood. Strong prompts usually mention composition and visual tone.</div>
+              </div>
+            </div>
+            <div class="loading-state" id="loading-state">
+              <div class="loading-copy">
+                <div class="spinner"></div>
+                <strong id="loading-title">Painting your vision...</strong>
+                <div class="subtle">This can take a little while depending on the provider response.</div>
+              </div>
+            </div>
+            <img id="result-image" class="result-image" alt="Generated AI artwork">
+          </div>
+
+          <div class="result-toolbar">
+            <button class="ghost-button" id="download-btn" type="button" disabled>Download</button>
+            <button class="ghost-button" id="copy-btn" type="button" disabled>Copy URL</button>
+            <button class="ghost-button" id="reuse-btn" type="button" disabled>Reuse Prompt</button>
+          </div>
+
+          <div class="result-meta" id="result-meta">
+            <div>No image generated yet.</div>
+          </div>
+        </div>
+
+        <div>
+          <h2 style="margin-top:26px;">Session Gallery</h2>
+          <div class="subtle">Click any image to load it back into the preview.</div>
+          <button id="download-all-btn" class="ghost-button" style="width:100%;margin-top:10px;margin-bottom:12px;" title="Download all recent images">↓ Download All</button>
+          <div class="gallery-empty" id="gallery-empty">Your generated images will appear here.</div>
+          <div class="gallery-grid" id="gallery-grid"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Toast (shared) -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- PARTICLE BACKGROUND                         -->
+<!-- ═══════════════════════════════════════════ -->
+<script>
+(function(){
+  const canvas = document.getElementById('futuristic-bg');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles;
+  const COUNT = 80, DIST = 140, MOUSE = { x: -1e3, y: -1e3 };
+
+  function resize(){ w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+
+  function init(){
+    particles = [];
+    for(let i = 0; i < COUNT; i++){
+      particles.push({
+        x: Math.random()*w, y: Math.random()*h,
+        vx: (Math.random()-0.5)*0.4, vy: (Math.random()-0.5)*0.4,
+        r: Math.random()*1.8+0.5, hue: Math.random()>0.5?207:168,
+        pulse: Math.random()*Math.PI*2, ps: 0.01+Math.random()*0.02
+      });
+    }
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<DIST){
+          ctx.beginPath(); ctx.moveTo(particles[i].x,particles[i].y);
+          ctx.lineTo(particles[j].x,particles[j].y);
+          ctx.strokeStyle=`rgba(29,139,255,${(1-d/DIST)*0.12})`;
+          ctx.lineWidth=0.5; ctx.stroke();
+        }
+      }
+    }
+    for(const p of particles){
+      p.pulse+=p.ps;
+      const g=0.4+0.6*Math.sin(p.pulse);
+      const c=p.hue===207?`rgba(29,139,255,${0.3+g*0.5})`:`rgba(0,194,168,${0.3+g*0.5})`;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*4,0,Math.PI*2);
+      const gr=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*4);
+      gr.addColorStop(0,c); gr.addColorStop(1,'transparent');
+      ctx.fillStyle=gr; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.hue===207?`rgba(127,197,255,${0.6+g*0.4})`:`rgba(142,240,221,${0.6+g*0.4})`;
+      ctx.fill();
+      p.x+=p.vx; p.y+=p.vy;
+      const mx=p.x-MOUSE.x, my=p.y-MOUSE.y, md=Math.sqrt(mx*mx+my*my);
+      if(md<120){ p.vx+=(mx/md)*0.08; p.vy+=(my/md)*0.08; }
+      p.vx*=0.998; p.vy*=0.998;
+      if(p.x<-10)p.x=w+10; if(p.x>w+10)p.x=-10;
+      if(p.y<-10)p.y=h+10; if(p.y>h+10)p.y=-10;
+    }
+    requestAnimationFrame(draw);
+  }
+
+  addEventListener('resize',resize);
+  addEventListener('mousemove',e=>{MOUSE.x=e.clientX;MOUSE.y=e.clientY});
+  addEventListener('mouseleave',()=>{MOUSE.x=-1e3;MOUSE.y=-1e3});
+  resize(); init(); draw();
+})();
+</script>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- IMAGE GENERATOR                              -->
+<!-- ═══════════════════════════════════════════ -->
+<script>
+(function(){
+  const STORAGE_KEY = "visio_gallery_v2";
+  let sessionImagesGenerated = 0;
+
+  /* ── Toast notifications ── */
+  const toastEl = document.getElementById('toast');
+  let toastTimer;
+  window.showToast = function(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  };
+  const LOADING_MESSAGES = [
+    "Painting your vision...",
+    "Composing color and light...",
+    "Refining the scene...",
+    "Adding texture and detail..."
+  ];
+
+  const promptInput  = document.getElementById("prompt-input");
+  const sizeSelect   = document.getElementById("size-select");
+  const styleSelect  = document.getElementById("style-select");
+  const generateBtn  = document.getElementById("generate-btn");
+  const heroDesc = document.getElementById("hero-desc");
+  const errorBox     = document.getElementById("error-box");
+  const loadingState = document.getElementById("loading-state");
+  const loadingTitle = document.getElementById("loading-title");
+  const emptyState   = document.getElementById("empty-state");
+  const resultImage  = document.getElementById("result-image");
+  const resultMeta   = document.getElementById("result-meta");
+  const galleryGrid  = document.getElementById("gallery-grid");
+  const galleryEmpty = document.getElementById("gallery-empty");
+  const downloadBtn  = document.getElementById("download-btn");
+  const copyBtn      = document.getElementById("copy-btn");
+  const reuseBtn     = document.getElementById("reuse-btn");
+  const backendStatus = null;
+
+  let gallery = loadGallery();
+  let lastResult = null;
+  let loadingTimer = null;
+  let lastObjectUrl = null;
+  let connectedApiBase = null;
+  let backendHealthCheckInterval = null;
+  const MAX_RETRY_ATTEMPTS = 5;
+  const CONNECTION_TIMEOUT = 5000;
+  const HEALTH_CHECK_INTERVAL_MS = 12000;
+  const RECOVERY_CHECK_INTERVAL_MS = 4000;
+  const LAST_WORKING_BACKEND_KEY = "visio:last-working-backend";
+  const PREFERRED_BACKEND_URL_KEY = "visio:preferred-backend-url";
+
+  const DEFAULT_APP_URL = "http://localhost:3002";
+  const TARGET_BACKEND_PORT = "3002";
+
+  function normalizeBackendUrl(url) {
+    if (!url) return null;
+
+    try {
+      const parsed = new URL(url);
+      if (parsed.port === "3000") {
+        parsed.port = TARGET_BACKEND_PORT;
+      }
+      if (!parsed.port) {
+        parsed.port = TARGET_BACKEND_PORT;
+      }
+      return parsed.origin;
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  let preferredBackendUrl = normalizeBackendUrl(localStorage.getItem(PREFERRED_BACKEND_URL_KEY)) || DEFAULT_APP_URL;
+
+  function buildBackendCandidates() {
+    const savedBaseUrl = normalizeBackendUrl(localStorage.getItem(LAST_WORKING_BACKEND_KEY));
+    const hostnameBaseUrl = window.location.hostname
+      ? normalizeBackendUrl(`${window.location.protocol === "file:" ? "http:" : window.location.protocol}//${window.location.hostname}:${TARGET_BACKEND_PORT}`)
+      : null;
+
+    return Array.from(new Set([
+      preferredBackendUrl,
+      savedBaseUrl,
+      window.location.origin && window.location.origin !== "null" ? window.location.origin : null,
+      hostnameBaseUrl,
+      DEFAULT_APP_URL,
+      "http://127.0.0.1:3002"
+    ].filter(Boolean)));
+  }
+  let BACKEND_BASE_CANDIDATES = buildBackendCandidates();
+
+  function getLaunchUrl() {
+    return preferredBackendUrl || normalizeBackendUrl(localStorage.getItem(LAST_WORKING_BACKEND_KEY)) || buildBackendCandidates()[0] || DEFAULT_APP_URL;
+  }
+
+  function getBackendOfflineMessage() {
+    return `VISIO backend is offline. Start VISIO and open ${getLaunchUrl()}`;
+  }
+
+  // Connection Manager Object
+  const ConnectionManager = {
+    isConnected: false,
+    isReconnecting: false,
+    lastHealthCheckTime: null,
+    failureCount: 0,
+    successCount: 0,
+
+    logEvent(level, message) {
+      const timestamp = new Date().toISOString();
+      console.log(`[${timestamp}] [${level}] ${message}`);
+    },
+
+    async probeBackend(baseUrl, timeoutMs) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), timeoutMs || CONNECTION_TIMEOUT);
+        
+        const response = await fetch(`${baseUrl}/api/health`, {
+          signal: controller.signal,
+          cache: "no-store",
+          headers: { 'Accept': 'application/json' }
+        });
+        
+        clearTimeout(timeout);
+
+        if (!response.ok) {
+          this.logEvent('WARN', `Health check failed: ${response.status} from ${baseUrl}`);
+          return false;
+        }
+
+        const payload = await response.json().catch(() => ({}));
+        const isHealthy = !!(payload && payload.ok);
+        
+        if (isHealthy) {
+          this.lastHealthCheckTime = new Date().toISOString();
+          this.logEvent('INFO', `Backend healthy at ${baseUrl}`);
+        }
+        
+        return isHealthy;
+      } catch (error) {
+        this.logEvent('WARN', `Probe failed at ${baseUrl}: ${error.message}`);
+        return false;
+      }
+    },
+
+    async ensureConnection(options) {
+      options = options || {};
+      if (this.isConnected && connectedApiBase) {
+        return connectedApiBase;
+      }
+
+      setBackendStatus("Backend: connecting...", false);
+      this.logEvent('INFO', 'Starting connection attempt');
+
+      const maxAttempts = options.maxRetries || 3;
+      
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        for (const baseUrl of BACKEND_BASE_CANDIDATES) {
+          try {
+            const isHealthy = await this.probeBackend(
+              baseUrl, 
+              options.timeoutMs || CONNECTION_TIMEOUT
+            );
+            
+            if (isHealthy) {
+              connectedApiBase = baseUrl;
+              this.isConnected = true;
+              this.failureCount = 0;
+              this.successCount++;
+              preferredBackendUrl = normalizeBackendUrl(baseUrl) || baseUrl;
+              localStorage.setItem(LAST_WORKING_BACKEND_KEY, preferredBackendUrl);
+              localStorage.setItem(PREFERRED_BACKEND_URL_KEY, preferredBackendUrl);
+              
+              setBackendStatus("Backend: connected", true);
+              this.logEvent('SUCCESS', `Connected to ${baseUrl}`);
+              
+              if (heroDesc) {
+                heroDesc.textContent = "Type a prompt, pick an aspect ratio and style, then let VISIO send it through your local Pollinations-powered backend.";
+              }
+
+              // Redirect from file protocol if needed
+              if (options.redirectFromFile !== false && 
+                  window.location.protocol === "file:" && 
+                  baseUrl === DEFAULT_APP_URL) {
+                window.location.replace(DEFAULT_APP_URL);
+                return null;
+              }
+
+              return connectedApiBase;
+            }
+          } catch (error) {
+            this.logEvent('ERROR', `Connection attempt failed: ${error.message}`);
+          }
+        }
+
+        // Exponential backoff between attempts
+        if (attempt < maxAttempts - 1) {
+          const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
+          this.logEvent('INFO', `Retrying in ${delayMs}ms (attempt ${attempt + 1}/${maxAttempts})`);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+      }
+
+      this.isConnected = false;
+      this.failureCount++;
+      setBackendStatus("Backend: offline", false);
+      
+      if (heroDesc) {
+        heroDesc.textContent = "Start the VISIO backend to generate images with the Pollinations API from your .env key.";
+      }
+
+      const error = new Error(getBackendOfflineMessage());
+      this.logEvent('ERROR', error.message);
+      throw error;
+    },
+
+    startHealthMonitoring() {
+      if (backendHealthCheckInterval) clearInterval(backendHealthCheckInterval);
+
+      backendHealthCheckInterval = setInterval(async () => {
+        if (this.isReconnecting) return;
+
+        this.isReconnecting = true;
+        try {
+          if (this.isConnected && connectedApiBase) {
+            const isHealthy = await this.probeBackend(connectedApiBase, 5000);
+            if (isHealthy) {
+              return;
+            }
+
+            this.logEvent('WARN', 'Health check failed, switching to recovery mode');
+            this.isConnected = false;
+            connectedApiBase = null;
+          }
+
+          setBackendStatus("Backend: reconnecting...", false);
+          await this.ensureConnection({ maxRetries: MAX_RETRY_ATTEMPTS, timeoutMs: 3000 });
+          this.logEvent('SUCCESS', 'Reconnected successfully');
+        } catch (error) {
+          this.logEvent('WARN', 'Recovery attempt failed: ' + error.message);
+        } finally {
+          this.isReconnecting = false;
+        }
+      }, this.isConnected ? HEALTH_CHECK_INTERVAL_MS : RECOVERY_CHECK_INTERVAL_MS);
+
+      if (!this.isReconnecting) {
+        Promise.resolve().then(async () => {
+          this.isReconnecting = true;
+          try {
+            if (!this.isConnected || !connectedApiBase) {
+              setBackendStatus("Backend: reconnecting...", false);
+              await this.ensureConnection({ maxRetries: MAX_RETRY_ATTEMPTS, timeoutMs: 3000 });
+            }
+          } catch (error) {
+            this.logEvent('WARN', 'Initial health probe failed: ' + error.message);
+          } finally {
+            this.isReconnecting = false;
+          }
+        });
+      }
+    },
+
+    stopHealthMonitoring() {
+      if (backendHealthCheckInterval) {
+        clearInterval(backendHealthCheckInterval);
+        backendHealthCheckInterval = null;
+      }
+    },
+
+    resetConnection() {
+      this.isConnected = false;
+      connectedApiBase = null;
+      this.failureCount = 0;
+      this.logEvent('INFO', 'Connection reset');
+    }
+  };
+
+  async function fetchConnectionInfoCandidates() {
+    const probeTargets = buildBackendCandidates();
+
+    for (const baseUrl of probeTargets) {
+      try {
+        const response = await fetch(`${baseUrl}/api/connection-info`, {
+          cache: "no-store",
+          headers: { Accept: "application/json" }
+        });
+
+        if (!response.ok) continue;
+        const payload = await response.json().catch(() => null);
+        if (!payload || !Array.isArray(payload.urls)) continue;
+        if (payload.preferredUrl) {
+          preferredBackendUrl = normalizeBackendUrl(payload.preferredUrl) || preferredBackendUrl;
+          localStorage.setItem(PREFERRED_BACKEND_URL_KEY, preferredBackendUrl);
+        }
+
+        return payload.urls.map(normalizeBackendUrl).filter(Boolean);
+      } catch (_error) {
+        // Ignore and continue probing the next candidate.
+      }
+    }
+
+    return [];
+  }
+
+  document.querySelectorAll(".example").forEach(button=>{
+    button.addEventListener("click",()=>{ promptInput.value=button.dataset.prompt||""; promptInput.focus(); });
+  });
+
+  generateBtn.addEventListener("click", generateImage);
+  promptInput.addEventListener("keydown", event => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      generateImage();
+    }
+  });
+  downloadBtn.addEventListener("click", downloadCurrentImage);
+  copyBtn.addEventListener("click", copyCurrentImageUrl);
+  reuseBtn.addEventListener("click", reuseCurrentPrompt);
+  document.getElementById("download-all-btn").addEventListener("click", downloadAllRecentImages);
+
+  // Auto-reconnect on page visibility
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && !ConnectionManager.isConnected) {
+      ConnectionManager.logEvent('INFO', 'Page became visible, checking backend connection...');
+      try {
+        await ConnectionManager.ensureConnection({ maxRetries: 2, timeoutMs: 3000 });
+      } catch (error) {
+        ConnectionManager.logEvent('WARN', 'Reconnection check failed: ' + error.message);
+      }
+    }
+  });
+
+  renderGallery();
+  initializeBackendConnection();
+
+  function loadGallery(){
+    try{
+      const saved=localStorage.getItem(STORAGE_KEY); if(!saved)return[];
+      const parsed=JSON.parse(saved).map(item=>({
+        ...item,
+        displayUrl:item.displayUrl&&item.displayUrl.startsWith("blob:")?item.url:(item.displayUrl||item.url)
+      }));
+      const sanitized=parsed.filter(item=>item&&!isEphemeralImageUrl(item.url));
+      if(sanitized.length!==parsed.length) localStorage.setItem(STORAGE_KEY,JSON.stringify(sanitized));
+      return sanitized;
+    }catch(e){ return []; }
+  }
+
+  function saveGallery(){
+    const pg=gallery.filter(item=>item&&!isEphemeralImageUrl(item.thumb||item.url))
+      .map(item=>({...item,url:item.thumb||item.url,displayUrl:item.thumb||item.url})).slice(0,10);
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(pg));}catch(e){}
+  }
+
+  function buildPrompt(){
+    const prompt=promptInput.value.trim();
+    return styleSelect.value ? prompt+', '+styleSelect.value : prompt;
+  }
+
+  function setLoading(isLoading){
+    generateBtn.disabled=isLoading;
+    generateBtn.textContent=isLoading?"Generating...":"Generate Image";
+    loadingState.classList.toggle("active",isLoading);
+    if(isLoading){
+      emptyState.style.display="none"; resultImage.classList.remove("active");
+      let idx=0; loadingTitle.textContent=LOADING_MESSAGES[idx];
+      loadingTimer=setInterval(()=>{idx=(idx+1)%LOADING_MESSAGES.length;loadingTitle.textContent=LOADING_MESSAGES[idx];},2200);
+    }else if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}
+  }
+
+  function showError(message){errorBox.textContent=message;errorBox.classList.add("active");}
+  function clearError(){errorBox.textContent="";errorBox.classList.remove("active");}
+
+  function setBackendStatus(message, isOnline){
+    if(!backendStatus) return;
+    backendStatus.textContent = message;
+    backendStatus.style.borderColor = isOnline ? "rgba(0,194,168,0.32)" : "rgba(255,123,123,0.35)";
+    backendStatus.style.color = isOnline ? "#8ef0dd" : "#ffc2c2";
+    backendStatus.style.background = isOnline ? "rgba(0,194,168,0.08)" : "rgba(255,123,123,0.08)";
+  }
+
+  async function probeBackend(baseUrl, timeoutMs){
+    return ConnectionManager.probeBackend(baseUrl, timeoutMs);
+  }
+     async function ensureBackendConnection(options) {
+    return ConnectionManager.ensureConnection(options);
+  }
+
+  async function initializeBackendConnection() {
+    try {
+      const dynamicCandidates = await fetchConnectionInfoCandidates();
+      BACKEND_BASE_CANDIDATES = Array.from(new Set([
+        ...dynamicCandidates,
+        ...buildBackendCandidates()
+      ]));
+
+      await ConnectionManager.ensureConnection({ redirectFromFile: true, maxRetries: MAX_RETRY_ATTEMPTS, timeoutMs: 5000 });
+      ConnectionManager.startHealthMonitoring();
+      ConnectionManager.logEvent('SUCCESS', 'Backend initialization complete');
+    } catch (error) {
+      if (window.location.protocol === "file:") {
+        showError(`This page was opened as a raw file. Start VISIO and open ${getLaunchUrl()}`);
+      } else {
+        showError(error.message || "VISIO backend is offline. Starting health monitoring...");
+      }
+      ConnectionManager.startHealthMonitoring();
+    }
+  }
+
+  function startBackendHealthCheck() {
+    ConnectionManager.startHealthMonitoring();
+  }
+
+  function stopBackendHealthCheck() {
+    ConnectionManager.stopHealthMonitoring();
+  }
+
+  async function generateImage(){
+    const rawPrompt=promptInput.value.trim();
+    if(!rawPrompt){showError("Please enter a prompt before generating.");return;}
+    clearError(); setLoading(true);
+    downloadBtn.disabled=true; copyBtn.disabled=true; reuseBtn.disabled=true;
+    const finalPrompt=buildPrompt();
+
+    try{
+      // Ensure backend connection with retry logic
+      ConnectionManager.logEvent('INFO', 'Starting image generation');
+      await ensureBackendConnection({ redirectFromFile: false, maxRetries: MAX_RETRY_ATTEMPTS, timeoutMs: 5000 });
+      
+      const imageResult=await generateWithPollinations(finalPrompt,rawPrompt);
+      lastResult={
+        url:imageResult.sourceUrl, displayUrl:imageResult.displayUrl, thumb:imageResult.thumb,
+        modelUsed:imageResult.modelUsed, rawPrompt, finalPrompt,
+        style:styleSelect.value,
+        aspect:sizeSelect.value, timestamp:new Date().toLocaleString()
+      };
+      downloadBtn.disabled=false; copyBtn.disabled=false; reuseBtn.disabled=false;
+      resultMeta.innerHTML=[
+        "<div><strong>Prompt:</strong> "+escapeHtml(rawPrompt)+"</div>",
+        "<div><strong>Style:</strong> "+escapeHtml(styleSelect.value)+" | <strong>Enhance:</strong> AI boosted</div>",
+        "<div><strong>Aspect:</strong> "+escapeHtml(sizeSelect.value)+" | <strong>Model:</strong> VISIO AI | <strong>Generated:</strong> "+escapeHtml(lastResult.timestamp)+"</div>"
+      ].join("");
+      gallery.unshift(lastResult); gallery=gallery.slice(0,10);
+      saveGallery(); renderGallery();
+      window.showToast("Image generated successfully.");
+      ConnectionManager.logEvent('SUCCESS', 'Image generated successfully');
+
+    }catch(error){
+      releaseObjectUrl(); resultImage.removeAttribute("src");
+      resultImage.classList.remove("active"); emptyState.style.display="grid";
+      
+      // Provide helpful error messaging
+      let errorMsg = error && error.message ? error.message : "Please try a different prompt.";
+      if(errorMsg.includes("offline") || errorMsg.includes("Cannot connect")){
+        errorMsg = "Backend connection lost. Attempting automatic reconnection...";
+        ConnectionManager.resetConnection();
+        ConnectionManager.startHealthMonitoring();
+      }
+      
+      showError("Generation failed: " + errorMsg);
+      ConnectionManager.logEvent('ERROR', 'Generation failed: ' + errorMsg);
+    }finally{
+      setLoading(false);
+    }
+  }
+
+  async function generateWithPollinations(prompt, altText) {
+    const seed = Math.floor(Math.random() * 999999);
+    const sizeMap = {square:[768,768], landscape:[1024,576], portrait:[576,1024]};
+    const [w, h] = sizeMap[sizeSelect.value] || [768, 768];
+    const query = `prompt=${encodeURIComponent(prompt)}&width=${w}&height=${h}&nologo=true&enhance=true&seed=${seed}`;
+    const apiCandidates = connectedApiBase
+      ? [`${connectedApiBase}/api/generate?${query}`]
+      : BACKEND_BASE_CANDIDATES.map(baseUrl => `${baseUrl}/api/generate?${query}`);
+
+    let lastError = null;
+    for (const apiUrl of apiCandidates) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 45000);
+        const response = await fetch(apiUrl, {signal: controller.signal});
+        clearTimeout(timeout);
+        if (!response.ok) {
+          let details = `Server error: ${response.status}`;
+          try {
+            const payload = await response.json();
+            if (payload && payload.error) details = payload.error;
+          } catch (_err) {}
+          throw new Error(details);
+        }
+        const blob = await response.blob();
+        if (!blob || !blob.type.startsWith("image/")) throw new Error("Invalid image response");
+        const dataUrl = await blobToDataUrl(blob);
+        const watermarkedDataUrl = await addWatermarkToImage(dataUrl);
+        await loadIntoResultImage(watermarkedDataUrl, altText);
+        const thumb = await createThumbnail(watermarkedDataUrl);
+        return {sourceUrl: watermarkedDataUrl, displayUrl: apiUrl, thumb, modelUsed: "VISIO AI"};
+      } catch (err) {
+        lastError = err;
+        if (err.name === "AbortError") throw new Error("Image generation timed out. The backend reached Pollinations, but the provider took too long to respond.");
+        if (!String(err && err.message || "").includes("fetch")) throw err;
+      }
+    }
+
+    throw lastError || new Error(`Cannot connect to the VISIO backend. Launch VISIO and open ${getLaunchUrl()}`);
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onloadend = () => res(r.result);
+      r.onerror = () => rej(new Error("Failed to convert."));
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function createThumbnail(dataUrl, maxSize) {
+    maxSize = maxSize || 200;
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const s = Math.min(maxSize / img.width, maxSize / img.height, 1);
+        c.width = img.width * s;
+        c.height = img.height * s;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = () => res('');
+      img.src = dataUrl;
+    });
+  }
+
+  function addWatermarkToImage(dataUrl) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        
+        const fontSize = Math.max(24, img.width / 40);
+        const padding = 20;
+        const text = "VISIO AI";
+        
+        ctx.font = `bold ${fontSize}px 'Arial'`;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        
+        const textMetrics = ctx.measureText(text);
+        const textWidth = textMetrics.width;
+        const textHeight = fontSize;
+        
+        const x = img.width - padding - 5;
+        const y = img.height - padding + 5;
+        
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(x - textWidth - 10, y - textHeight - 5, textWidth + 15, textHeight + 10);
+        
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillText(text, x, y);
+        
+        res(c.toDataURL('image/jpeg', 0.95));
+      };
+      img.onerror = () => res(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  function loadIntoResultImage(url,altText){
+    const stage=resultImage.parentElement;
+    const svgC=stage.querySelector(".svg-container");
+    if(svgC)svgC.innerHTML="";
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{resultImage.onload=null;resultImage.onerror=null;reject(new Error("Timed out."));},5000);
+      resultImage.onload=()=>{clearTimeout(timer);resultImage.onload=null;resultImage.onerror=null;resultImage.classList.add("active");emptyState.style.display="none";resolve(url);};
+      resultImage.onerror=()=>{clearTimeout(timer);resultImage.onload=null;resultImage.onerror=null;reject(new Error("Could not render image."));};
+      releaseObjectUrl(); resultImage.alt=altText; resultImage.src=url;
+      if(url.startsWith("blob:"))lastObjectUrl=url;
+    });
+  }
+
+  function releaseObjectUrl(){if(lastObjectUrl){URL.revokeObjectURL(lastObjectUrl);lastObjectUrl=null;}}
+
+  function isEphemeralImageUrl(url){return !url||url.startsWith("blob:");}
+
+  function downloadCurrentImage(){
+    if(!lastResult)return;
+    try{
+      const link=document.createElement('a');
+      link.href=lastResult.url;
+      link.download=`VISIO-${Date.now()}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.showToast("Image downloading...");
+    }catch(e){
+      window.showToast("Download failed. Try right-clicking the image.");
+    }
+  }
+
+  async function downloadAllRecentImages(){
+    if(!gallery || gallery.length === 0){
+      window.showToast("No images in gallery to download.");
+      return;
+    }
+    window.showToast("Downloading "+gallery.length+" images...");
+    let count = 0;
+    for(const item of gallery){
+      if(!item.url || isEphemeralImageUrl(item.url)) continue;
+      try{
+        const link=document.createElement('a');
+        link.href=item.url;
+        const timestamp = item.timestamp ? new Date(item.timestamp).getTime() : Date.now();
+        link.download=`VISIO-${timestamp}-${count}.jpg`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        count++;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }catch(e){
+        console.error("Failed to download image:", e);
+      }
+    }
+    window.showToast(`Downloaded ${count} images successfully!`);
+  }
+
+  async function copyCurrentImageUrl(){
+    if(!lastResult)return;
+    try{await navigator.clipboard.writeText(lastResult.url);window.showToast("Image URL copied.");}
+    catch(e){window.showToast("Clipboard copy failed.");}
+  }
+
+  function reuseCurrentPrompt(){
+    if(!lastResult)return; promptInput.value=lastResult.rawPrompt; promptInput.focus();
+  }
+
+  function renderGallery(){
+    galleryGrid.innerHTML="";
+    galleryEmpty.style.display=gallery.length?"none":"block";
+    gallery.forEach((item,index)=>{
+      const btn=document.createElement("button"); btn.type="button"; btn.className="gallery-item";
+      const thumbSrc=item.thumb||(item.url&&(item.url.startsWith("data:")||item.url.startsWith("http"))?item.url:"");
+      btn.innerHTML=[
+        thumbSrc?'<img src="'+escapeAttribute(thumbSrc)+'" alt="'+escapeAttribute(item.rawPrompt||item.finalPrompt||"Generated image")+'">':'<div style="width:100%;aspect-ratio:1;background:linear-gradient(135deg,#1d8bff22,#00c2a822);display:flex;align-items:center;justify-content:center;color:#97a8c4;font-size:0.7rem;">SVG</div>',
+        '<div class="gallery-caption">'+escapeHtml((item.rawPrompt||item.finalPrompt||"Generated image").slice(0,88))+"</div>"
+      ].join("");
+      btn.addEventListener("click",()=>{
+        lastResult=item; releaseObjectUrl();
+        const svgCont=document.querySelector(".svg-container");
+        if(item.url&&item.url.startsWith("data:image/svg")){
+          if(svgCont){const mk=decodeURIComponent(escape(atob(item.url.split(",")[1])));svgCont.innerHTML=mk;const el=svgCont.querySelector("svg");if(el)el.style.cssText="width:100%;height:100%;object-fit:cover;";svgCont.style.display="flex";}
+          resultImage.style.display="none";
+        }else{
+          resultImage.src=item.displayUrl||item.url; resultImage.classList.add("active");
+          if(svgCont)svgCont.innerHTML="";
+        }
+        emptyState.style.display="none"; downloadBtn.disabled=false; copyBtn.disabled=false; reuseBtn.disabled=false;
+        resultMeta.innerHTML=[
+          "<div><strong>Prompt:</strong> "+escapeHtml(item.rawPrompt||"Unavailable")+"</div>",
+          "<div><strong>Style:</strong> "+escapeHtml(item.style||"Unknown")+" | <strong>Enhance:</strong> AI boosted</div>",
+          "<div><strong>Aspect:</strong> "+escapeHtml(item.aspect||"Unknown")+" | <strong>Model:</strong> VISIO AI | <strong>Saved:</strong> #"+(index+1)+"</div>"
+        ].join("");
+      });
+      galleryGrid.appendChild(btn);
+    });
+  }
+
+  function escapeHtml(v){return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+  function escapeAttribute(v){return escapeHtml(v);}
+})();
+</script>
+</body>
+</html>
